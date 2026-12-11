@@ -548,10 +548,16 @@ function assertAuthorized(appUser, targetUrl, method, body) {
     if (isWrite) {
       throw new Error('Alteracao de usuarios nao permitida.');
     }
+    // The admin console lists users with the service-role key, which bypasses
+    // RLS. Keep that broad read exclusive to super_admin; every other session
+    // may read only its own row using one exact email filter.
+    if (appUser.papel === 'super_admin') return;
+
+    const emailFilters = targetUrl.searchParams.getAll('email');
     const emailFilter = targetUrl.searchParams.get('email') || '';
     const expected = `eq.${appUser.email}`;
-    if (emailFilter && emailFilter !== expected && appUser.papel !== 'super_admin') {
-      throw new Error('Acesso negado a este usuario.');
+    if (!appUser.email || emailFilters.length !== 1 || emailFilter !== expected) {
+      throw new Error('Filtro exato do e-mail do usuario autenticado obrigatorio.');
     }
     return;
   }

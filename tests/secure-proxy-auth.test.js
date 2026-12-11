@@ -46,6 +46,41 @@ test('autorizacao: super_admin acessa qualquer empresa', () => {
   assert.doesNotThrow(() => P.assertAuthorized(superAdmin, url('/rest/v1/vendas?empresa_id=eq.Z'), 'GET', null));
 });
 
+test('autorizacao usuarios: usuario comum nao lista todos os usuarios', () => {
+  assert.throws(
+    () => P.assertAuthorized(cliente, url('/rest/v1/usuarios?select=*'), 'GET', null),
+    /Filtro exato do e-mail/
+  );
+});
+
+test('autorizacao usuarios: usuario comum le somente o proprio registro por email exato', () => {
+  assert.doesNotThrow(() => P.assertAuthorized(cliente, url('/rest/v1/usuarios?email=eq.c%40x.com&select=id,email,nome'), 'GET', null));
+  assert.throws(
+    () => P.assertAuthorized(cliente, url('/rest/v1/usuarios?email=ilike.c%40x.com&select=*'), 'GET', null),
+    /Filtro exato do e-mail/
+  );
+  assert.throws(
+    () => P.assertAuthorized(cliente, url('/rest/v1/usuarios?email=eq.outro%40x.com&select=*'), 'GET', null),
+    /Filtro exato do e-mail/
+  );
+  assert.throws(
+    () => P.assertAuthorized(cliente, url('/rest/v1/usuarios?email=eq.c%40x.com&email=eq.outro%40x.com'), 'GET', null),
+    /Filtro exato do e-mail/
+  );
+});
+
+test('autorizacao usuarios: somente super_admin pode listar sem filtro e ninguem pode escrever', () => {
+  assert.doesNotThrow(() => P.assertAuthorized(superAdmin, url('/rest/v1/usuarios?select=*'), 'GET', null));
+  assert.throws(
+    () => P.assertAuthorized(admin, url('/rest/v1/usuarios?select=*'), 'GET', null),
+    /Filtro exato do e-mail/
+  );
+  assert.throws(
+    () => P.assertAuthorized(superAdmin, url('/rest/v1/usuarios'), 'POST', '{"email":"novo@example.com"}'),
+    /Alteracao de usuarios nao permitida/
+  );
+});
+
 test('autorizacao: select com embed e bloqueado mesmo com empresa correta', () => {
   assert.throws(() => P.assertAuthorized(cliente, url('/rest/v1/vendas?empresa_id=eq.A&select=*,empresas(*)'), 'GET', null), /embed/);
 });
